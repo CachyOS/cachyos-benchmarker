@@ -251,7 +251,7 @@ rungeekbench() {
 
 	printf "\b done\n"
 	GB_STATUS="completed"
-	GB_URL=$(grep -oE 'https://browser\.geekbench\.com/v6/cpu/[0-9]+' "$GB_LOG" | head -n1)
+	GB_URL=$(grep -oE 'https://browser\.geekbench\.com/v[0-9]+/cpu/[0-9]+' "$GB_LOG" | head -n1)
 	if [[ -n "$GB_URL" ]]; then
 		GB_STATUS="uploaded"
 	else
