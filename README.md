@@ -65,7 +65,18 @@ Install the benchmarker dependencies, kernel build tools, `fio`, `ripgrep`, `str
 * The filesystem scan tries to drop caches system-wide using `sudo -n`. If unavailable, it continues with warm caches.
 * If a stage fails, the remaining stages still run. The script lists failed stages and exits with a nonzero status.
 
-Start `perf` separately. Check system-wide kernel sampling and symbol access before recording. The script leaves `kernel.perf_event_paranoid` and `kernel.kptr_restrict` unchanged. This example uses AMD branch sampling with a fixed period and a libpfm-enabled `perf`.
+With no arguments the script runs the full sequence. Use `--stage NAME` to record one workload. The available names are `benchmarker`, `kbuild`, `fs`, `fio`, `network`, `nginx`, `ipc` and `mm`. The standalone `fs` stage fetches the source tree if needed. Only `nginx` builds the loopback client. The old `--nginx-only` option still works.
+
+```bash
+./kernel-autofdo.sh --list
+./kernel-autofdo.sh --check
+./kernel-autofdo.sh --stage fio --check
+./kernel-autofdo.sh --stage fio
+```
+
+Append `--check` to check the selected stage commands without starting a workload. The [kernel-autofdo](https://github.com/ptr1337/kernel-autofdo) CachyOS presets use this interface to collect and weight each stage independently.
+
+Start `perf` separately for manual recordings. Check system-wide kernel sampling and symbol access before recording. The script leaves `kernel.perf_event_paranoid` and `kernel.kptr_restrict` unchanged. This example uses AMD branch sampling with a fixed period and a libpfm-enabled `perf`.
 
 ```bash
 data="$(uname -r).data"

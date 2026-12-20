@@ -29,7 +29,7 @@ benchmarker() {
 	printf 'n\nautofdo\n' | "${BENCHMARKER}" "${WORKDIR}"
 }
 
-kernel_build() {
+prepare_tree() {
 	if [[ ! -d ${KTREE}/.git ]]; then
 		git clone --depth=1 -b "${KBRANCH}" https://github.com/CachyOS/linux.git "${KTREE}" || return
 	fi
@@ -44,6 +44,10 @@ kernel_build() {
 		echo "Expected a clean CachyOS/linux ${KBRANCH} checkout in ${KTREE}" >&2
 		return 1
 	fi
+}
+
+kernel_build() {
+	prepare_tree || return
 	make -C "${KTREE}" -s mrproper &&
 	make -C "${KTREE}" -s defconfig &&
 	make -C "${KTREE}" -s -j"$(nproc)"
@@ -51,7 +55,7 @@ kernel_build() {
 
 fs_scan() {
 	# Try a cold read followed by a warm pass, without prompting during recording.
-	[[ -d ${KTREE}/.git ]] || return 1
+	prepare_tree || return
 	sync
 	if (( EUID == 0 )); then
 		echo 3 > /proc/sys/vm/drop_caches
@@ -186,21 +190,46 @@ EOF
 	return "${rc}"
 }
 
-if (( $# )) && [[ $# != 1 || $1 != --nginx-only ]]; then
-	echo "Usage: $0 [--nginx-only]" >&2
-	exit 2
+stages=(benchmarker kbuild fs fio network nginx ipc mm)
+check=false
+if [[ ${!#} == --check ]]; then
+	check=true
+	set -- "${@:1:$#-1}"
 fi
+case "$#:${1:-}" in
+	0:) ;;
+	1:--nginx-only) stages=(nginx) ;;
+	1:--list) printf '%s\n' "${stages[@]}"; exit 0 ;;
+	2:--stage)
+		[[ $2 =~ ^[a-z]+$ && " ${stages[*]} " == *" $2 "* ]] || {
+			echo "Unknown stage: $2" >&2
+			exit 2
+		}
+		stages=("$2") ;;
+	*) echo "Usage: $0 [--list | --stage NAME | --nginx-only] [--check]" >&2; exit 2 ;;
+esac
 
-# Check dependencies before a long recording. A supplemental run only needs nginx and its client.
-required=(nginx curl cc timeout)
-if (( $# == 0 )); then
-	BENCHMARKER=cachyos-benchmarker
-	command -v "${BENCHMARKER}" >/dev/null || BENCHMARKER="${SCRIPT_DIR}/cachyos-benchmarker"
-	required+=("${BENCHMARKER}" git make rg fio stress-ng)
-fi
+# Check only the selected stages, before creating files or dropping caches.
+required=()
+for name in "${stages[@]}"; do
+	case ${name} in
+		benchmarker)
+			BENCHMARKER=cachyos-benchmarker
+			command -v "${BENCHMARKER}" >/dev/null || BENCHMARKER="${SCRIPT_DIR}/cachyos-benchmarker"
+			required+=("${BENCHMARKER}") ;;
+		kbuild) required+=(git make) ;;
+		fs) required+=(git rg) ;;
+		fio) required+=(fio) ;;
+		network|ipc|mm) required+=(stress-ng) ;;
+		nginx)
+			[[ -r ${SCRIPT_DIR}/hload.c ]] || { echo "Missing ${SCRIPT_DIR}/hload.c" >&2; exit 1; }
+			required+=(nginx curl cc timeout) ;;
+	esac
+done
 for cmd in "${required[@]}"; do
 	command -v "${cmd}" >/dev/null || { echo "Missing command: ${cmd}" >&2; exit 1; }
 done
+if ${check}; then exit 0; fi
 
 mkdir -p "${WORKDIR}" || exit 1
 cd "${WORKDIR}" || exit 1
@@ -209,21 +238,22 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
-cc -O2 -o "${RUNDIR}/hload" "${SCRIPT_DIR}/hload.c" || exit 1
-
-if [[ ${1:-} == --nginx-only ]]; then
-	nginx_load
-	exit $?
+if [[ " ${stages[*]} " == *" nginx "* ]]; then
+	cc -O2 -o "${RUNDIR}/hload" "${SCRIPT_DIR}/hload.c" || exit 1
 fi
 
-stage "cachyos-benchmarker" benchmarker
-stage "kernel build"        kernel_build
-stage "fs scan"             fs_scan
-stage "block I/O"           block_io
-stage "network"             net_stress
-stage "nginx loopback"      nginx_load
-stage "ipc/futex/epoll"     ipc_stress
-stage "mm"                  mm_stress
+for name in "${stages[@]}"; do
+	case ${name} in
+		benchmarker) stage "cachyos-benchmarker" benchmarker ;;
+		kbuild)      stage "kernel build"        kernel_build ;;
+		fs)          stage "fs scan"             fs_scan ;;
+		fio)         stage "block I/O"           block_io ;;
+		network)     stage "network"             net_stress ;;
+		nginx)       stage "nginx loopback"      nginx_load ;;
+		ipc)         stage "ipc/futex/epoll"     ipc_stress ;;
+		mm)          stage "mm"                  mm_stress ;;
+	esac
+done
 
 if (( ${#FAILED[@]} )); then
 	printf 'Failed stages: %s\n' "${FAILED[*]}" >&2
