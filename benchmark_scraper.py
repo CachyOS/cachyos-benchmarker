@@ -65,9 +65,11 @@ def parse_log_files():
 
             scx_match = re.search(r'SCX Scheduler: (\S+)', data_text)
             scx_version_match = re.search(r'SCX Version: (\S+)', data_text)
-            if scx_match and scx_version_match:
+            # A scheduler can report just a name. Only an unversioned "none" is the default.
+            if scx_match and (scx_version_match or scx_match.group(1) != "none"):
                 scx = scx_match.group(1)
-                scx_version = scx_version_match.group(1)
+                if scx_version_match:
+                    scx_version = scx_version_match.group(1)
                 kernel_label = ''.join([kernel_version, '_', scx, '_', scx_version])
 
             kernel_metadata[kernel_label] = {
