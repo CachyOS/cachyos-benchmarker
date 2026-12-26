@@ -109,6 +109,11 @@ def aggregate_test_results(data):
         aggregated_data[key] = np.mean(values)
     return aggregated_data
 
+# Sort key that compares the numbers in a version as numbers, so 7.0.10 comes after 7.0.8
+def version_key(version):
+    return [(1, int(part), '') if part.isdigit() else (0, 0, part)
+            for part in re.findall(r'\d+|\D+', version)]
+
 # Color palette
 colors = list(mcolors.TABLEAU_COLORS.keys())
 
@@ -388,7 +393,7 @@ def plot_kernel_version_comparison(average_times, mode, kernel_versions, kernel_
 test_data, kernel_info, kernel_versions, kernel_metadata = parse_log_files()
 
 if test_data:
-    sorted_kernel_versions = sorted(kernel_versions.keys())
+    sorted_kernel_versions = sorted(kernel_versions.keys(), key=version_key)
     kernel_versions_list = list(sorted_kernel_versions)
 
     # Calculate average test times for each kernel version
