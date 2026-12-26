@@ -681,7 +681,7 @@ for ((i=0; i<${NRTESTS}; i++)) ; do
 	ARRAY[$i]="$(python -c "print(round(( ${ARRAYTIME[$i]} * $COEFF * ${WEIGHTS[$i]}),4))")"
 done
 
-TOTTIME="$(IFS="+" ; python -c "print(round((${ARRAYTIME[*]}),2))")"
+TOTTIME="$(IFS="+" ; python -c "print(round((${ARRAYTIME[*]:0:NRTESTS-2}),2))")"
 INTSCORE="$(IFS="*" ; python -c "print(round((${ARRAY[*]}),4))")"
 SCORE="$(python -c "print(round(($INTSCORE ** (1 / $NRTESTS)),2))")"
 
