@@ -350,13 +350,18 @@ killproc() {
 
 exitproc() {
 	echo -e "\n-> Removing temporary files..."
-	rm -f "$WORKDIR"/run* "$WORKDIR"/stressC "$WORKDIR"/schbench_raw \
-	      "$WORKDIR"/*.txt "$WORKDIR"/*.jpg "$WORKDIR"/*.ppm
+	# The directory is chosen by the user, so only remove files written by this script
+	local name
+	for name in stress ffm x265 argon perfs perfm prime namd blend xz kern yc schbench rps cyclictest; do
+		rm -f "$WORKDIR/run$name"
+	done
+	rm -f "$WORKDIR"/stressC "$WORKDIR"/schbench_raw \
+	      "$WORKDIR/Pi - "*.txt "$WORKDIR"/blenderbmw.jpg*
 	rm -f "$LOCKFILE"
 
 	if [[ "$CLEANUP" == "true" ]]; then
 		echo -e "-> Cleaning up downloaded archives and extracted directories..."
-		rm -f "$WORKDIR"/firefox102.tar.xz "$WORKDIR"/*.zst "$WORKDIR"/*.7z \
+		rm -f "$WORKDIR"/firefox102.tar.xz "$WORKDIR"/bosphorus_hd.7z \
 		      "$WORKDIR"/ffmpeg.tar.xz "$WORKDIR"/namd.tar.gz "$WORKDIR"/namd-example.tar.gz \
 		      "$WORKDIR"/linux-$KERNVER.tar.xz "$WORKDIR"/y-cruncher.tar.xz
 		rm -rf "$WORKDIR/ffmpeg-$FFMPEGVER" \
