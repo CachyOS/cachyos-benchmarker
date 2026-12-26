@@ -251,7 +251,8 @@ rungeekbench() {
 
 	printf "\b done\n"
 	GB_STATUS="completed"
-	GB_URL=$(grep -oE 'https://browser\.geekbench\.com/v6/cpu/[0-9]+' "$GB_LOG" | head -n1)
+	# Geekbench currently reports v7 links, while older installations reported v6.
+	GB_URL=$(grep -oE 'https://browser\.geekbench\.com/v[67]/cpu/[0-9]+' "$GB_LOG" | head -n1)
 	if [[ -n "$GB_URL" ]]; then
 		GB_STATUS="uploaded"
 	else
